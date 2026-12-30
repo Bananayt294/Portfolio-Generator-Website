@@ -1,43 +1,85 @@
+import { createClient } from "@supabase/supabase-js" // or your @/lib/supabase/server helper
+
 export interface Project {
-    title: string,
-    description? : string,
-    stack?: string
+  title: string
+  description?: string
+  stack?: string
 }
 
 export interface Profile {
-    slug: string,
-    Name: string,
-    Specialisation: string,
-    YOE: number,
-    Employed: boolean,
-    Projects: Project[]
+  slug: string
+  Name: string
+  Specialisation: string
+  YOE: number
+  Employed: boolean
+  Projects: Project[]
 }
-
-const input1 : Project[] = [
-    {title:"Limit Order Book", description: "A basic stock market simulation", stack: "C++"},
-    {title:"Backtester", description: "A basic stock market Backtester", stack: "C++"}
-]
-
-const input2 : Project[] = [
-    {title:"Profile Generator Website", description: "Basic Profile Gen Web", stack: "TS"},
-    {title:"BlackHole Simulation", description: "A BlackHole Simulation Using Raytracing and Raymarching", stack: "C++, Vulkan, glsl"}
-]
-
-const input3 : Project[] = [
-    {title:"BlackHole Simulation Web", description: "A basic BlackHole Simulation Website", stack: "wglsl"},
-    {title:"BlackHole Simulation", description: "A BlackHole Simulation Using Raytracing and Raymarching", stack: "C++, Vulkan, glsl"}
-]
 
 export function toSlug(name: string) {
-    return name.toLowerCase().trim().replace(/\s+/g, "-")
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
 }
 
-export function getProfileBySlug(slug:string) {
-    return MOCK_PORTFOLIOS.find((p) => p.slug == slug)
+function getSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+  )
 }
 
-export const MOCK_PORTFOLIOS: Profile[] = [
-    {slug: "Akash", Name: "Akash", Specialisation: "CSE", YOE:1.5, Employed: false, Projects: input1},
-    {slug: "Angelo", Name: "Angelo",  Specialisation: "CSE", YOE:2, Employed: true, Projects: input2},
-    {slug: "John", Name: "John", Specialisation: "ECE", YOE:3, Employed: false, Projects: input3},
-]
+export async function getAllProfiles(): Promise<Profile[]> {
+  const supabase = getSupabase()
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("slug, name, specialisation, yoe, employed, projects(title, description, stack, sort_order)")
+    .order("created_at", { ascending: true })
+
+  if (error) throw new Error(`Failed to load profiles: ${error.message}`)
+
+  return (data ?? []).map((row) => ({
+    slug: row.slug,
+    Name: row.name,
+    Specialisation: row.specialisation,
+    YOE: Number(row.yoe),
+    Employed: Boolean(row.employed),
+    Projects: (row.projects ?? [])
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ title, description, stack }) => ({
+        title,
+        description: description ?? undefined,
+        stack: stack ?? undefined,
+      })),
+  }))
+}
+
+export async function getProfileBySlug(slug: string): Promise<Profile | null> {
+  const supabase = getSupabase()
+  const normalized = slug.trim().toLowerCase()
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("slug, name, specialisation, yoe, employed, projects(title, description, stack, sort_order)")
+    .ilike("slug", normalized)
+    .maybeSingle()
+
+  if (error) throw new Error(`Failed to load profile "${slug}": ${error.message}`)
+  if (!data) return null
+
+  return {
+    slug: data.slug,
+    Name: data.name,
+    Specialisation: data.specialisation,
+    YOE: Number(data.yoe),
+    Employed: Boolean(data.employed),
+    Projects: (data.projects ?? [])
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ title, description, stack }) => ({
+        title,
+        description: description ?? undefined,
+        stack: stack ?? undefined,
+      })),
+  }
+}
