@@ -2,7 +2,6 @@ import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { getProfileBySlug } from "@/data/profiles"
 import { PortfolioDetail } from "@/components/PortfolioDetails"
-
 async function ProfilePageContent({
   params,
 }: {
@@ -31,7 +30,7 @@ export default function PortfolioSlugPage({
         </div>
       }
     >
-      <ProfilePageContent params={params} />
+        <ProfilePageContent params={params} />
     </Suspense>
   )
 }

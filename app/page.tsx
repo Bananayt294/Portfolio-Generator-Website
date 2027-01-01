@@ -55,11 +55,12 @@ export default function Home() {
           </Suspense>
         </div>
       </div>
-
-      <div className="relative z-10 flex justify-center">
-        <HeroSection />
-      </div>
-
+      
+      <Suspense fallback={<section className="py-16 text-center">Loading...</section>}>
+        <div className="relative z-10 flex justify-center">
+          <HeroSection />
+        </div>
+      </Suspense>
       <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
         <Footer />
       </div>
