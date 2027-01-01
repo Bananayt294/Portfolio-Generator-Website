@@ -1,9 +1,11 @@
-import { createClient } from "@supabase/supabase-js" // or your @/lib/supabase/server helper
+import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 export interface Project {
   title: string
   description?: string
   stack?: string
+  repoUrl?: string
+  liveUrl?: string
 }
 
 export interface Profile {
@@ -15,6 +17,27 @@ export interface Profile {
   Projects: Project[]
 }
 
+interface RawProjectRow {
+  title: string
+  description: string | null
+  stack: string | null
+  repo_url: string | null
+  live_url: string | null
+  sort_order: number
+}
+
+interface RawProfileRow {
+  slug: string
+  name: string
+  specialisation: string
+  yoe: number | string
+  employed: boolean
+  projects: RawProjectRow[] | null
+}
+
+const PROFILE_SELECT =
+  "slug, name, specialisation, yoe, employed, projects(title, description, stack, repo_url, live_url, sort_order)"
+
 export function toSlug(name: string) {
   return name
     .trim()
@@ -23,63 +46,50 @@ export function toSlug(name: string) {
     .replace(/^-|-$/g, "")
 }
 
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  )
-}
-
-export async function getAllProfiles(): Promise<Profile[]> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("slug, name, specialisation, yoe, employed, projects(title, description, stack, sort_order)")
-    .order("created_at", { ascending: true })
-
-  if (error) throw new Error(`Failed to load profiles: ${error.message}`)
-
-  return (data ?? []).map((row) => ({
+function mapProfileRow(row: RawProfileRow): Profile {
+  return {
     slug: row.slug,
     Name: row.name,
     Specialisation: row.specialisation,
     YOE: Number(row.yoe),
     Employed: Boolean(row.employed),
-    Projects: (row.projects ?? [])
+    Projects: [...(row.projects ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ title, description, stack }) => ({
+      .map(({ title, description, stack, repo_url, live_url }) => ({
         title,
         description: description ?? undefined,
         stack: stack ?? undefined,
+        repoUrl: repo_url ?? undefined,
+        liveUrl: live_url ?? undefined,
       })),
-  }))
+  }
+}
+
+export async function getAllProfiles(): Promise<Profile[]> {
+  const supabase = await createServerSupabaseClient()
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(PROFILE_SELECT)
+    .order("created_at", { ascending: true })
+
+  if (error) throw new Error(`Failed to load profiles: ${error.message}`)
+
+  return ((data ?? []) as RawProfileRow[]).map(mapProfileRow)
 }
 
 export async function getProfileBySlug(slug: string): Promise<Profile | null> {
-  const supabase = getSupabase()
-  const normalized = slug.trim().toLowerCase()
+  const supabase = await createServerSupabaseClient()
+  const normalized = toSlug(slug)
+  if (!normalized) return null
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("slug, name, specialisation, yoe, employed, projects(title, description, stack, sort_order)")
-    .ilike("slug", normalized)
+    .select(PROFILE_SELECT)
+    .eq("slug", normalized)
     .maybeSingle()
 
   if (error) throw new Error(`Failed to load profile "${slug}": ${error.message}`)
   if (!data) return null
 
-  return {
-    slug: data.slug,
-    Name: data.name,
-    Specialisation: data.specialisation,
-    YOE: Number(data.yoe),
-    Employed: Boolean(data.employed),
-    Projects: (data.projects ?? [])
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ title, description, stack }) => ({
-        title,
-        description: description ?? undefined,
-        stack: stack ?? undefined,
-      })),
-  }
+  return mapProfileRow(data as RawProfileRow)
 }
