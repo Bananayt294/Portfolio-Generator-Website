@@ -2,6 +2,8 @@ import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { getProfileBySlug } from "@/data/profiles"
 import { PortfolioDetail } from "@/components/PortfolioDetails"
+import { createServerSupabaseClient } from "@/lib/supabase/server"
+
 async function ProfilePageContent({
   params,
 }: {
@@ -14,7 +16,17 @@ async function ProfilePageContent({
     notFound()
   }
 
-  return <PortfolioDetail profile={profile} />
+  const supabase = await createServerSupabaseClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  // Match against profiles.owner_id (auth.users.id), not profiles.id
+  const canEdit = Boolean(
+    user?.id && profile.ownerId && user.id === profile.ownerId
+  )
+
+  return <PortfolioDetail profile={profile} canEdit={canEdit} />
 }
 
 export default function PortfolioSlugPage({
@@ -30,7 +42,7 @@ export default function PortfolioSlugPage({
         </div>
       }
     >
-        <ProfilePageContent params={params} />
+      <ProfilePageContent params={params} />
     </Suspense>
   )
 }

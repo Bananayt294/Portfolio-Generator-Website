@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 export interface Project {
+  id: string
   title: string
   description?: string
   stack?: string
@@ -9,6 +10,8 @@ export interface Project {
 }
 
 export interface Profile {
+  id: string
+  ownerId: string | null
   slug: string
   Name: string
   Specialisation: string
@@ -18,15 +21,18 @@ export interface Profile {
 }
 
 interface RawProjectRow {
+  id: string
   title: string
   description: string | null
   stack: string | null
   repo_url: string | null
   live_url: string | null
-  sort_order: number
+  sort_order: number | null
 }
 
 interface RawProfileRow {
+  id: string
+  owner_id: string | null
   slug: string
   name: string
   specialisation: string
@@ -36,7 +42,7 @@ interface RawProfileRow {
 }
 
 const PROFILE_SELECT =
-  "slug, name, specialisation, yoe, employed, projects(title, description, stack, repo_url, live_url, sort_order)"
+  "id, owner_id, slug, name, specialisation, yoe, employed, projects(id, title, description, stack, repo_url, live_url, sort_order)"
 
 export function toSlug(name: string) {
   return name
@@ -48,14 +54,17 @@ export function toSlug(name: string) {
 
 function mapProfileRow(row: RawProfileRow): Profile {
   return {
+    id: row.id,
+    ownerId: row.owner_id,
     slug: row.slug,
     Name: row.name,
     Specialisation: row.specialisation,
     YOE: Number(row.yoe),
     Employed: Boolean(row.employed),
     Projects: [...(row.projects ?? [])]
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ title, description, stack, repo_url, live_url }) => ({
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map(({ id, title, description, stack, repo_url, live_url }) => ({
+        id,
         title,
         description: description ?? undefined,
         stack: stack ?? undefined,

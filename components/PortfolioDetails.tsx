@@ -4,17 +4,25 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 import { SectionCards } from "@/components/section-cards"
+import { DeleteProjectButton } from "@/components/DeleteProjectButton"
 import type { Profile } from "@/data/profiles"
 
-export function PortfolioDetail({ profile }: { profile: Profile }) {
+export function PortfolioDetail({
+  profile,
+  canEdit = false,
+}: {
+  profile: Profile
+  canEdit?: boolean
+}) {
   const count = profile.Projects.length
   const gridCols =
     count <= 1
-      ? "grid-cols-1"
+      ? "grid-cols-1 max-w-xl"
       : count <= 3
         ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
         : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4"
@@ -66,27 +74,75 @@ export function PortfolioDetail({ profile }: { profile: Profile }) {
             const stacks = project.stack
               ? Array.from(
                   new Set(
-                    project.stack.split(",").map((tech) => tech.trim()).filter(Boolean)
+                    project.stack
+                      .split(",")
+                      .map((tech) => tech.trim())
+                      .filter(Boolean)
                   )
                 )
               : []
 
+            const hasLinks = Boolean(project.repoUrl || project.liveUrl)
+            const showDelete = Boolean(canEdit && project.id)
+
             return (
-              <Card key={`${project.title}-${idx}`} className="flex flex-col justify-between">
-                <CardHeader>
-                  <CardTitle>{project.title}</CardTitle>
-                  {project.description && (
-                    <CardDescription>{project.description}</CardDescription>
+              <Card
+                key={project.id || `${project.title}-${idx}`}
+                className="flex flex-col justify-between"
+              >
+                <div className="space-y-4">
+                  <CardHeader>
+                    <CardTitle>{project.title}</CardTitle>
+                    {project.description && (
+                      <CardDescription>{project.description}</CardDescription>
+                    )}
+                  </CardHeader>
+
+                  {stacks.length > 0 && (
+                    <CardContent className="flex flex-wrap gap-1.5 pt-0">
+                      {stacks.map((tech) => (
+                        <Badge key={tech} variant="secondary">
+                          {tech}
+                        </Badge>
+                      ))}
+                    </CardContent>
                   )}
-                </CardHeader>
-                {stacks.length > 0 && (
-                  <CardContent className="flex flex-wrap gap-1.5">
-                    {stacks.map((tech) => (
-                      <Badge key={tech} variant="secondary">
-                        {tech}
-                      </Badge>
-                    ))}
-                  </CardContent>
+                </div>
+
+                {(hasLinks || showDelete) && (
+                  <CardFooter className="flex items-center justify-between gap-3 pt-4">
+                    <div className="flex flex-wrap gap-3 text-sm">
+                      {project.repoUrl && (
+                        <a
+                          href={project.repoUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-4"
+                        >
+                          Repo
+                        </a>
+                      )}
+                      {project.liveUrl && (
+                        <a
+                          href={project.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-4"
+                        >
+                          Live demo
+                        </a>
+                      )}
+                    </div>
+
+                    {showDelete && (
+                      <div className="ml-auto">
+                        <DeleteProjectButton
+                          projectId={project.id}
+                          slug={profile.slug}
+                        />
+                      </div>
+                    )}
+                  </CardFooter>
                 )}
               </Card>
             )

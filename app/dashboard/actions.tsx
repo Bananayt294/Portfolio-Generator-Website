@@ -112,3 +112,54 @@ export async function createPortfolioAction(input: CreatePortfolioInput) {
 
   return { ok: true as const, slug: profile.slug }
 }
+
+export async function deletePortfolioAction(projectId: string, slug: string) {
+   const supabase = await createServerSupabaseClient()
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError || !user) {
+    return { ok: false, error: "Unauthorized" }
+  }
+
+  // 1. Get the project's profile_id
+  const { data: project, error: projectError } = await supabase
+    .from("projects")
+    .select("id, profile_id")
+    .eq("id", projectId)
+    .maybeSingle()
+
+  if (projectError || !project) {
+    return { ok: false, error: "Project not found" }
+  }
+
+  // 2. Verify that profile belongs to the signed-in user
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, owner_id")
+    .eq("id", project.profile_id)
+    .eq("owner_id", user.id)
+    .maybeSingle()
+
+  if (profileError || !profile) {
+    return { ok: false, error: "Forbidden" }
+  }
+
+  // 3. Delete scoped by both project id and verified profile_id
+  const { error: deleteError } = await supabase
+    .from("projects")
+    .delete()
+    .eq("id", projectId)
+    .eq("profile_id", profile.id)
+
+  if (deleteError) {
+    return { ok: false, error: deleteError.message }
+  }
+
+  revalidatePath(`/p/${slug}`)
+  revalidatePath("/dashboard")
+  return { ok: true }
+}
